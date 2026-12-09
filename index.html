@@ -1519,8 +1519,11 @@
             <input id="entry" type="number" inputmode="decimal" step="any" autocomplete="off">
           </div>
           <div>
-            <label for="exit">Exit price ($)</label>
-            <input id="exit" type="number" inputmode="decimal" step="any" autocomplete="off">
+            <label for="exit" id="exit-label">Exit price ($)</label>
+            <div class="qty-wrap">
+              <input id="exit" type="number" inputmode="decimal" step="any" autocomplete="off">
+              <button type="button" class="unit" id="exit-unit" aria-label="Enter a target gain instead" title="Enter a target gain instead">$</button>
+            </div>
           </div>
           <div>
             <label for="invested" id="invested-label">Invested ($)</label>
@@ -1723,6 +1726,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var entryEl = $("entry");
   var exitEl = $("exit");
+  var exitLabel = $("exit-label");
+  var exitUnit = $("exit-unit");
   var investedEl = $("invested");
   var investedLabel = $("invested-label");
   var orderUnit = $("order-unit");
@@ -2403,7 +2408,7 @@
     renderHeader();
     var d = current();
     entryEl.value = d.entry;
-    exitEl.value = d.exit;
+    showExit(d);
     investedEl.value = (byShares(d) ? d.qty : d.invested) || "";
     setUnit(orderUnit, investedLabel, byShares(d), "Invested ($)");
     orderFeeEl.value = d.fee || "";
@@ -2649,9 +2654,64 @@
       onChange();
     });
   }
-  bindField(entryEl, "entry");
-  bindField(exitEl, "exit");
   bindField(orderFeeEl, "fee");
+
+  // Target gain: a view of the exit price as a % above the entry price. Only
+  // the exit price is saved; in % mode it follows the entry price.
+  var exitByPct = false;
+  var exitPct = "";
+
+  function exitFromPct(entryRaw, pctRaw) {
+    var entry = parse(entryRaw);
+    var pct = parse(pctRaw);
+    if (!(entry > 0) || !(pct >= -100)) return null;
+    var exit = Math.round(entry * (1 + pct / 100) * 10000) / 10000;
+    return String(exit);
+  }
+
+  function pctFromExit(d) {
+    var entry = parse(d.entry);
+    var exit = parse(d.exit);
+    if (!(entry > 0) || !(exit >= 0)) return "";
+    return String(Math.round((exit / entry - 1) * 10000) / 100);
+  }
+
+  function showExit(d) {
+    if (exitByPct) exitPct = pctFromExit(d);
+    exitEl.value = exitByPct ? exitPct : d.exit;
+    exitUnit.textContent = exitByPct ? "%" : "$";
+    var hint = exitByPct ? "Enter an exit price instead" : "Enter a target gain instead";
+    exitUnit.setAttribute("aria-label", hint);
+    exitUnit.title = hint;
+    exitLabel.textContent = exitByPct ? "Target gain (%)" : "Exit price ($)";
+  }
+
+  entryEl.addEventListener("input", function () {
+    var d = edit();
+    d.entry = entryEl.value;
+    if (exitByPct && exitPct.trim() !== "") {
+      var exit = exitFromPct(d.entry, exitPct);
+      if (exit !== null) d.exit = exit;
+    }
+    onChange();
+  });
+
+  exitEl.addEventListener("input", function () {
+    var d = edit();
+    if (!exitByPct) {
+      d.exit = exitEl.value;
+    } else {
+      exitPct = exitEl.value;
+      var exit = exitPct.trim() === "" ? "" : exitFromPct(d.entry, exitPct);
+      if (exit !== null) d.exit = exit;
+    }
+    onChange();
+  });
+
+  exitUnit.addEventListener("click", function () {
+    exitByPct = !exitByPct;
+    showExit(current());
+  });
 
   investedEl.addEventListener("input", function () {
     var d = edit();
