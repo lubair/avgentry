@@ -534,6 +534,8 @@
     gap: 12px;
     margin-bottom: var(--inner-gap);
   }
+  /* One field: full card width at every breakpoint. */
+  .inputs.stop-inputs { grid-template-columns: 1fr; }
 
   label {
     display: block;
@@ -1584,6 +1586,26 @@
           <div class="cell"><span>Return</span><output id="a-ret">—</output></div>
         </div>
       </section>
+
+      <section class="card" aria-labelledby="stop-title">
+        <h2 id="stop-title">Stop loss</h2>
+        <p class="note">See what you risk if the price falls to your stop.</p>
+        <div class="inputs stop-inputs">
+          <div>
+            <label for="stop" id="stop-label">Stop price ($)</label>
+            <div class="qty-wrap">
+              <input id="stop" type="number" inputmode="decimal" step="any" autocomplete="off">
+              <button type="button" class="unit" id="stop-unit" aria-label="Enter a loss % below your average cost instead" title="Enter a loss % below your average cost instead">$</button>
+            </div>
+          </div>
+        </div>
+        <div class="results" aria-live="polite">
+          <div class="cell"><span>Value at stop</span><output id="l-value">—</output></div>
+          <div class="cell"><span>Loss at stop</span><output id="l-pl">—</output></div>
+          <div class="cell"><span>Return at stop</span><output id="l-ret">—</output></div>
+          <div class="cell"><span>Risk / reward</span><output id="l-rr">—</output></div>
+        </div>
+      </section>
     </div>
   </main>
 
@@ -1647,6 +1669,20 @@
           <div class="cell"><span>Value at exit</span><span class="g-val">—</span></div>
           <div class="cell"><span>Profit / loss</span><span class="g-val">—</span></div>
           <div class="cell"><span>Return</span><span class="g-val">—</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Stop loss</h2>
+        <p class="note">See what you risk if the price falls to your stop.</p>
+        <div class="inputs stop-inputs">
+          <div><label>Stop price ($)</label><div class="g-field"></div></div>
+        </div>
+        <div class="results">
+          <div class="cell"><span>Value at stop</span><span class="g-val">—</span></div>
+          <div class="cell"><span>Loss at stop</span><span class="g-val">—</span></div>
+          <div class="cell"><span>Return at stop</span><span class="g-val">—</span></div>
+          <div class="cell"><span>Risk / reward</span><span class="g-val">—</span></div>
         </div>
       </section>
     </div>
@@ -1728,6 +1764,9 @@
   var exitEl = $("exit");
   var exitLabel = $("exit-label");
   var exitUnit = $("exit-unit");
+  var stopEl = $("stop");
+  var stopLabel = $("stop-label");
+  var stopUnit = $("stop-unit");
   var investedEl = $("invested");
   var investedLabel = $("invested-label");
   var orderUnit = $("order-unit");
@@ -1776,6 +1815,8 @@
   // ---------- Formatting ----------
   var DASH = "—";
   var upTo4Fmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 4 });
+  var lastAvg = NaN; // average cost from the last calculate(), for the % stop
+  var upTo2Fmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
   function isNum(n) { return typeof n === "number" && isFinite(n); }
   function fmtMoney(n) { return isNum(n) ? n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }) : DASH; }
@@ -1867,6 +1908,7 @@
       qty: str(v.qty, ""),
       mode: v.mode === "shares" ? "shares" : "",
       fee: str(v.fee, ""),
+      stop: str(v.stop, ""),
       buys: readRows(v.buys, BUY_KEYS),
       sales: readRows(v.sales, SALE_KEYS)
     });
@@ -1875,7 +1917,7 @@
   function str(v, fallback) { return typeof v === "string" ? v : fallback; }
 
   function isBlank(s) {
-    return !s.ticker && !s.name && !s.entry && !s.exit && !s.invested && !s.qty && !s.fee &&
+    return !s.ticker && !s.name && !s.entry && !s.exit && !s.invested && !s.qty && !s.fee && !s.stop &&
       s.buys.every(function (b) { return !b.price && !b.amount && !b.shares && !b.fee; }) &&
       s.sales.every(function (x) { return !x.price && !x.shares && !x.fee; });
   }
@@ -1928,6 +1970,7 @@
         qty: str(s.qty, ""),
         mode: s.mode === "shares" ? "shares" : "",
         fee: str(s.fee, ""),
+        stop: str(s.stop, ""),
         buys: readRows(s.buys, BUY_KEYS),
         sales: readRows(s.sales, SALE_KEYS)
       }));
@@ -2050,6 +2093,7 @@
     if (s.qty) p.q = s.qty;
     if (byShares(s)) p.m = "shares";
     if (s.fee) p.f = s.fee;
+    if (s.stop) p.l = s.stop;
     return p;
   }
 
@@ -2064,6 +2108,7 @@
       qty: str(p.q, ""),
       mode: p.m === "shares" ? "shares" : "",
       fee: str(p.f, ""),
+      stop: str(p.l, ""),
       buys: rows(p.b, "amount", BUY_EXTRAS),
       sales: rows(p.s, "shares", SALE_EXTRAS)
     });
@@ -2081,7 +2126,7 @@
 
   function cloneData(s) {
     return {
-      entry: s.entry, exit: s.exit, invested: s.invested, qty: s.qty, mode: s.mode, fee: s.fee,
+      entry: s.entry, exit: s.exit, invested: s.invested, qty: s.qty, mode: s.mode, fee: s.fee, stop: s.stop,
       buys: cloneRows(s.buys), sales: cloneRows(s.sales)
     };
   }
@@ -2147,7 +2192,7 @@
   // Blank and incomplete inputs are legitimate; negative values, sales the
   // position can't cover and damaged transaction data are not.
   function draftProblem(d) {
-    var raws = [d.entry, d.exit, d.invested, d.qty, d.fee];
+    var raws = [d.entry, d.exit, d.invested, d.qty, d.fee, d.stop];
     d.buys.forEach(function (b) { raws.push(b.price, b.amount, b.shares, b.fee); });
     d.sales.forEach(function (x) { raws.push(x.price, x.shares, x.fee); });
     if (raws.some(function (r) { return (r || "").trim() !== "" && !(parse(r) >= 0); })) return "Negative or invalid numbers can't be saved.";
@@ -2188,7 +2233,7 @@
       if (x.id !== s.id) return x;
       return {
         id: x.id, ticker: x.ticker, name: x.name, entry: data.entry, exit: data.exit, invested: data.invested,
-        qty: data.qty, mode: data.mode, fee: data.fee, buys: data.buys, sales: data.sales
+        qty: data.qty, mode: data.mode, fee: data.fee, stop: data.stop, buys: data.buys, sales: data.sales
       };
     });
     var next = { activeId: state.activeId, stocks: stocks, history: history };
@@ -2409,6 +2454,7 @@
     var d = current();
     entryEl.value = d.entry;
     showExit(d);
+    showStop(d);
     investedEl.value = (byShares(d) ? d.qty : d.invested) || "";
     setUnit(orderUnit, investedLabel, byShares(d), "Invested ($)");
     orderFeeEl.value = d.fee || "";
@@ -2500,6 +2546,22 @@
     setOut($("a-value"), fmtMoney(tValue));
     setOut($("a-pl"), fmtMoney(tPl), tPl);
     setOut($("a-ret"), fmtPct(tRet), tRet);
+
+    // Section 2b — the remaining position if it is sold at the stop price.
+    // Like the exit projection, the selling commission is not included.
+    lastAvg = avg;
+    var stop = parse(s.stop);
+    var stopValid = stop >= 0;
+    var lValue = stopValid ? held * stop : NaN;
+    var lPl = lValue - basis;
+    var lRet = lPl / basis * 100;
+    var risk = avg - stop;
+    var reward = exit - avg;
+    var rr = stopValid && exitValid && risk > 0 && reward > 0 ? reward / risk : NaN;
+    setOut($("l-value"), fmtMoney(lValue));
+    setOut($("l-pl"), fmtMoney(lPl), lPl);
+    setOut($("l-ret"), fmtPct(lRet), lRet);
+    setOut($("l-rr"), isNum(rr) ? "1 : " + upTo2Fmt.format(rr) : DASH);
 
     // Section 3 — results of the sales, kept apart from the projection
     var counted = pos.sold > 0 && !pos.failed;
@@ -2645,6 +2707,7 @@
   // ---------- Calculator events ----------
   function onChange() {
     calculate();
+    if (followStop()) calculate();
     updateBar();
   }
 
@@ -2711,6 +2774,59 @@
   exitUnit.addEventListener("click", function () {
     exitByPct = !exitByPct;
     showExit(current());
+  });
+
+  // Stop loss: a view of the stop price as a % below the average cost. Only
+  // the stop price is saved; in % mode it follows the average cost.
+  var stopByPct = false;
+  var stopPct = "";
+
+  function stopFromPct(avg, pctRaw) {
+    var pct = parse(pctRaw);
+    if (!(avg > 0) || !(pct >= 0 && pct <= 100)) return null;
+    return String(Math.round(avg * (1 - pct / 100) * 10000) / 10000);
+  }
+
+  function pctFromStop(d) {
+    var stop = parse(d.stop);
+    if (!(lastAvg > 0) || !(stop >= 0)) return "";
+    return String(Math.round((1 - stop / lastAvg) * 10000) / 100);
+  }
+
+  function showStop(d) {
+    if (stopByPct) stopPct = pctFromStop(d);
+    stopEl.value = stopByPct ? stopPct : d.stop;
+    stopUnit.textContent = stopByPct ? "%" : "$";
+    var hint = stopByPct ? "Enter a stop price instead" : "Enter a loss % below your average cost instead";
+    stopUnit.setAttribute("aria-label", hint);
+    stopUnit.title = hint;
+    stopLabel.textContent = stopByPct ? "Max loss (%)" : "Stop price ($)";
+  }
+
+  // After an edit moves the average cost, keep a % stop at the same distance.
+  function followStop() {
+    if (!stopByPct || !draft || stopPct.trim() === "") return false;
+    var stop = stopFromPct(lastAvg, stopPct);
+    if (stop === null || stop === draft.data.stop) return false;
+    draft.data.stop = stop;
+    return true;
+  }
+
+  stopEl.addEventListener("input", function () {
+    var d = edit();
+    if (!stopByPct) {
+      d.stop = stopEl.value;
+    } else {
+      stopPct = stopEl.value;
+      var stop = stopPct.trim() === "" ? "" : stopFromPct(lastAvg, stopPct);
+      if (stop !== null) d.stop = stop;
+    }
+    onChange();
+  });
+
+  stopUnit.addEventListener("click", function () {
+    stopByPct = !stopByPct;
+    showStop(current());
   });
 
   investedEl.addEventListener("input", function () {
@@ -3101,7 +3217,8 @@
 
   var FIELDS = [
     ["entry", "Entry price", "price"], ["exit", "Exit price", "price"], ["invested", "Invested amount", "money"],
-    ["mode", "Order entry", "mode"], ["qty", "Shares bought", "shares"], ["fee", "Commission", "money"]
+    ["mode", "Order entry", "mode"], ["qty", "Shares bought", "shares"], ["fee", "Commission", "money"],
+    ["stop", "Stop price", "price"]
   ];
 
   function withFee(text, fee) {
