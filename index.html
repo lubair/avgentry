@@ -1547,6 +1547,26 @@
         </div>
       </section>
 
+      <section class="card" aria-labelledby="stop-title">
+        <h2 id="stop-title">Stop loss</h2>
+        <p class="note">See what you risk if the price falls to your stop.</p>
+        <div class="inputs stop-inputs">
+          <div>
+            <label for="stop" id="stop-label">Stop price ($)</label>
+            <div class="qty-wrap">
+              <input id="stop" type="number" inputmode="decimal" step="any" autocomplete="off">
+              <button type="button" class="unit" id="stop-unit" aria-label="Enter a loss % below your average cost instead" title="Enter a loss % below your average cost instead">$</button>
+            </div>
+          </div>
+        </div>
+        <div class="results" aria-live="polite">
+          <div class="cell"><span>Value at stop</span><output id="l-value">—</output></div>
+          <div class="cell"><span>Loss at stop</span><output id="l-pl">—</output></div>
+          <div class="cell"><span>Return at stop</span><output id="l-ret">—</output></div>
+          <div class="cell"><span>Risk / reward</span><output id="l-rr">—</output></div>
+        </div>
+      </section>
+
       <section class="card buys-card" aria-labelledby="buys-title">
         <h2 id="buys-title">Additional buys</h2>
         <p class="note">Buy lower to reduce your average cost.</p>
@@ -1586,26 +1606,6 @@
           <div class="cell"><span>Return</span><output id="a-ret">—</output></div>
         </div>
       </section>
-
-      <section class="card" aria-labelledby="stop-title">
-        <h2 id="stop-title">Stop loss</h2>
-        <p class="note">See what you risk if the price falls to your stop.</p>
-        <div class="inputs stop-inputs">
-          <div>
-            <label for="stop" id="stop-label">Stop price ($)</label>
-            <div class="qty-wrap">
-              <input id="stop" type="number" inputmode="decimal" step="any" autocomplete="off">
-              <button type="button" class="unit" id="stop-unit" aria-label="Enter a loss % below your average cost instead" title="Enter a loss % below your average cost instead">$</button>
-            </div>
-          </div>
-        </div>
-        <div class="results" aria-live="polite">
-          <div class="cell"><span>Value at stop</span><output id="l-value">—</output></div>
-          <div class="cell"><span>Loss at stop</span><output id="l-pl">—</output></div>
-          <div class="cell"><span>Return at stop</span><output id="l-ret">—</output></div>
-          <div class="cell"><span>Risk / reward</span><output id="l-rr">—</output></div>
-        </div>
-      </section>
     </div>
   </main>
 
@@ -1624,6 +1624,20 @@
           <div class="cell"><span>Value at exit</span><span class="g-val">—</span></div>
           <div class="cell"><span>Profit / loss</span><span class="g-val">—</span></div>
           <div class="cell"><span>Return</span><span class="g-val">—</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Stop loss</h2>
+        <p class="note">See what you risk if the price falls to your stop.</p>
+        <div class="inputs stop-inputs">
+          <div><label>Stop price ($)</label><div class="g-field"></div></div>
+        </div>
+        <div class="results">
+          <div class="cell"><span>Value at stop</span><span class="g-val">—</span></div>
+          <div class="cell"><span>Loss at stop</span><span class="g-val">—</span></div>
+          <div class="cell"><span>Return at stop</span><span class="g-val">—</span></div>
+          <div class="cell"><span>Risk / reward</span><span class="g-val">—</span></div>
         </div>
       </section>
 
@@ -1669,20 +1683,6 @@
           <div class="cell"><span>Value at exit</span><span class="g-val">—</span></div>
           <div class="cell"><span>Profit / loss</span><span class="g-val">—</span></div>
           <div class="cell"><span>Return</span><span class="g-val">—</span></div>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>Stop loss</h2>
-        <p class="note">See what you risk if the price falls to your stop.</p>
-        <div class="inputs stop-inputs">
-          <div><label>Stop price ($)</label><div class="g-field"></div></div>
-        </div>
-        <div class="results">
-          <div class="cell"><span>Value at stop</span><span class="g-val">—</span></div>
-          <div class="cell"><span>Loss at stop</span><span class="g-val">—</span></div>
-          <div class="cell"><span>Return at stop</span><span class="g-val">—</span></div>
-          <div class="cell"><span>Risk / reward</span><span class="g-val">—</span></div>
         </div>
       </section>
     </div>
